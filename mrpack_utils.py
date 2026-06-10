@@ -2,28 +2,29 @@ import json
 import re
 import requests
 import zipfile
-
-from tempfile import TemporaryDirectory
-
 import os
 
+from enum import StrEnum, auto
+from tempfile import TemporaryDirectory
 from dataclasses import dataclass
 
 index_file = 'modrinth.index.json'
 
+class Compatibility(StrEnum):
+    Required = auto()
+    Optional = auto()
+    Unsupported = auto()
+    Unknown = auto()
 
 @dataclass
 class ModInfo:
     sorting_key: str
     title: str
-    server: str
-    client: str
+    server: Compatibility
+    client: Compatibility
     url: str
     description: str
     error: bool = False
-
-    def is_server_only(self) -> bool:
-        return self.server == 'required' and self.client == 'unsupported'
 
 
 def extract_mrpack_mod_ids(mrpack_file: str | os.PathLike[str]) -> list[str]:
@@ -62,8 +63,8 @@ def get_bulk_mod_info(mod_id_list: list[str]) -> list[ModInfo]:
         mod_infos.append(ModInfo(
             sorting_key=sorting_key,
             title=title,
-            server=mod_data['server_side'],
-            client=mod_data['client_side'],
+            server=Compatibility[mod_data['server_side']],
+            client=Compatibility[mod_data['client_side']],
             url=url,
             description=mod_data['description']
         ))

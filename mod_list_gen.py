@@ -2,6 +2,9 @@ import argparse
 
 from mrpack_utils import *
 
+def is_server_only(mod: ModInfo) -> bool:
+    return mod.server == Compatibility.Required and mod.client == Compatibility.Unsupported
+
 def print_mod_info(mod_info: ModInfo):
     print(f'[{mod_info.title}]({mod_info.url})')
     desc_quote = '\n'.join(
@@ -18,10 +21,10 @@ if __name__ == '__main__':
 
     print('# Modlist')
     for mod_info in mod_infos:
-        if not mod_info.is_server_only():
+        if not is_server_only(mod_info):
             print_mod_info(mod_info)
     print()
     print("## Server-side")
     for mod_info in mod_infos:
-        if mod_info.is_server_only():
+        if is_server_only(mod_info):
             print_mod_info(mod_info)
