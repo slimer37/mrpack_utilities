@@ -1,0 +1,81 @@
+import json
+import re
+import requests
+import zipfile
+
+from tempfile import TemporaryDirectory
+
+import os
+
+from dataclasses import dataclass
+
+index_file = 'modrinth.index.json'
+
+
+@dataclass
+class ModInfo:
+    sorting_key: str
+    title: str
+    server: str
+    client: str
+    url: str
+    description: str
+    error: bool = False
+
+    def is_server_only(self) -> bool:
+        return self.server == 'required' and self.client == 'unsupported'
+
+
+def extract_mrpack_mod_ids(mrpack_file: str | os.PathLike[str]) -> list[str]:
+    mod_id_list: list[str] = []
+
+    with TemporaryDirectory() as temp_dir:
+
+        with zipfile.ZipFile(mrpack_file) as archive:
+            archive.extract(index_file, temp_dir)
+
+        with open(os.path.join(temp_dir, index_file)) as f:
+            data = json.load(f)
+
+            for mod_file in data['files']:
+                path: str = mod_file['downloads'][0]
+                match = re.search(
+                    r'https://cdn\.modrinth\.com/data/(\w+)/.*', path, flags=re.IGNORECASE)
+                if match:
+                    mod_id = match.group(1)
+                    mod_id_list.append(mod_id)
+
+    return mod_id_list
+
+
+def get_bulk_mod_info(mod_id_list: list[str]) -> list[ModInfo]:
+    uri = f'https://api.modrinth.com/v2/projects?ids={json.dumps(mod_id_list)}'
+    response = requests.get(uri).json()
+
+    mod_infos: list[ModInfo] = []
+
+    for mod_data in response:
+        title: str = mod_data['title']
+        sorting_key = title.lstrip('[({')
+        url = f'https://modrinth.com/mod/{mod_data['slug']}'
+
+        mod_infos.append(ModInfo(
+            sorting_key=sorting_key,
+            title=title,
+            server=mod_data['server_side'],
+            client=mod_data['client_side'],
+            url=url,
+            description=mod_data['description']
+        ))
+
+    mod_infos.sort(key=lambda mod: mod.sorting_key)
+
+    return mod_infos
+
+
+def extract_mrpack_mods(mrpack_file: str | os.PathLike[str]) -> list[ModInfo]:
+    mod_id_list = extract_mrpack_mod_ids(mrpack_file)
+
+    mod_infos = get_bulk_mod_info(mod_id_list)
+
+    return mod_infos
