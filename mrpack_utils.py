@@ -24,7 +24,6 @@ class ModInfo:
     client: Compatibility
     url: str
     description: str
-    error: bool = False
 
 
 def extract_mrpack_mod_ids(mrpack_file: str | os.PathLike[str]) -> list[str]:
